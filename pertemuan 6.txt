@@ -1,0 +1,84 @@
+--membuat table
+CREATE TABLE rekening (
+	no_rekening SERIAL PRIMARY KEY,
+	nama VARCHAR(100),
+	saldo NUMERIC(15,2) NOT NULL CHECK(saldo >= 0)
+);
+
+--input tabel
+INSERT INTO rekening (nama, saldo)
+VALUES
+('Adit', 50000),
+('Fahri', 20000),
+('iman', 40000);
+
+--output
+SELECT * FROM rekening;
+
+--membuat stored procedure (rekening baru)
+CREATE OR REPLACE PROCEDURE buat_rekening(
+	IN nama_nasabah VARCHAR(100),
+	IN saldo_awal NUMERIC
+)
+LANGUAGE plpgsql
+AS 
+$$
+BEGIN
+	IF saldo_awal < 20000
+	THEN
+	RAISE EXCEPTION 'Saldo awal minimal Rp 20.000!';
+	END IF;
+
+	INSERT INTO rekening (nama, saldo)
+	VALUES (nama_nasabah, saldo_awal);
+
+	RAISE NOTICE 'Rekening atas nama % berhasil dibuat dengan saldo awal Rp %',
+	nama_nasabah, saldo_awal;
+
+END;
+$$;
+
+--memanggil procedure
+CALL buat_rekening('Asep', 50000);
+
+
+--membuat procedur transfer antar rekening
+CREATE OR REPLACE PROCEDURE transfer_saldo(
+	INOUT id_pengirim INT,
+	INOUT id_penerima INT,
+	INOUT jumlah NUMERIC (15,2)
+)
+LANGUAGE plpgsql
+AS
+$$
+DECLARE
+	saldo_pengirim NUMERIC (15,2);
+BEGIN
+	SELECT saldo INTO saldo_pengirim
+	FROM rekening WHERE no_rekening = id_pengirim;
+
+	IF saldo_pengirim IS NULL
+	THEN
+	RAISE EXCEPTION 'Rekening tidak ditemukan';--validasi buat rekening tidak ada
+	END IF;
+
+	IF saldo_pengirim < jumlah
+	THEN
+	RAISE EXCEPTION 'Saldo anda kurang';
+	END IF;
+
+	UPDATE rekening SET saldo = saldo - jumlah
+	WHERE no_rekening = id_pengirim;--kurangi saldo pengirim
+	
+	UPDATE rekening SET saldo = saldo + jumlah
+	WHERE no_rekening = id_penerima;--penambah saldo penerima
+
+	RAISE NOTICE 
+	'Transfer Rp % dari rekening % ke rekening % berhasil',
+	jumlah, id_pengirim, id_penerima;
+
+END;
+$$;
+
+--MEMANGGIL PROCEDURE
+CALL transfer_saldo(1, 2, 5000);
